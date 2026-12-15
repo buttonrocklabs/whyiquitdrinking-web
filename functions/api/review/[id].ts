@@ -52,18 +52,35 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }
   return json({ ok: true, id, status: 'approved' })
 }
 
-// A rejected story comes down with its photos. The photos go first: if the R2 delete
-// throws, D1 is untouched and the story is still pending, so the moderator can retry.
-// Flipping the status first would leave the photos public at /media/stories/<id>/...
-// with the retry hitting the status = 'pending' guard.
+// A rejected story comes down with its photos. The story is claimed first, with a guarded
+// UPDATE from pending to rejected, and only the request that wins the claim may delete anything:
+// a story another moderator approved in the same moment fails the claim, so no photo of a live
+// story is ever deleted. The R2 delete comes second. If it throws, the story is already rejected
+// (its photos are not public, and a rejected story never reaches the site), and pressing reject
+// again on a rejected story with live photos resumes the deletion.
 async function reject(env: Env, id: string, rejectReason: string | null): Promise<Response> {
-  // Only a pending story's photos may be deleted here; an approved one is live.
-  const story = await env.DB.prepare(`SELECT photo_key FROM stories WHERE id = ? AND status = 'pending'`)
+  const story = await env.DB.prepare(`SELECT status, photo_key FROM stories WHERE id = ?`)
     .bind(id)
-    .first<{ photo_key: string | null }>()
+    .first<{ status: string; photo_key: string | null }>()
 
-  if (!story) {
-    return json({ ok: false, error: 'story not found or already reviewed' }, { status: 404 })
+  const alreadyReviewed = () => json({ ok: false, error: 'story not found or already reviewed' }, { status: 404 })
+
+  if (!story) return alreadyReviewed()
+
+  const reviewedAt = new Date().toISOString()
+  if (story.status === 'pending') {
+    const claim = await env.DB.prepare(
+      `UPDATE stories
+       SET status = 'rejected', reviewed_at = ?, reviewer = 'moderator', reject_reason = ?
+       WHERE id = ? AND status = 'pending'`
+    )
+      .bind(reviewedAt, rejectReason, id)
+      .run()
+    // Someone approved or rejected it between the read and the claim: nothing is deleted.
+    if (claim.meta.changes === 0) return alreadyReviewed()
+  } else if (story.status !== 'rejected') {
+    // Approved or withdrawn: live or gone, never this route's to delete.
+    return alreadyReviewed()
   }
 
   const { results: photos } = await env.DB.prepare(
@@ -76,34 +93,28 @@ async function reject(env: Env, id: string, rejectReason: string | null): Promis
   const keys = new Set(photos.map((photo) => photo.r2_key))
   if (story.photo_key) keys.add(story.photo_key)
 
+  // A repeat reject on a rejected story with nothing left to delete is a story already reviewed.
+  if (story.status === 'rejected' && keys.size === 0) return alreadyReviewed()
+
   if (keys.size > 0) {
     try {
       await env.MEDIA.delete([...keys])
     } catch (error) {
       console.error('review reject: photo delete failed', error)
       return json(
-        { ok: false, error: 'Could not remove the photos. The story is still pending, try again.' },
+        { ok: false, error: 'The story is rejected but its photos are not deleted yet. Press Reject again.' },
         { status: 500 }
       )
     }
   }
 
-  const reviewedAt = new Date().toISOString()
-  const [update] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE stories
-       SET status = 'rejected', reviewed_at = ?, reviewer = 'moderator', reject_reason = ?, photo_key = NULL
-       WHERE id = ? AND status = 'pending'`
-    ).bind(reviewedAt, rejectReason, id),
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE stories SET photo_key = NULL WHERE id = ? AND status = 'rejected' AND photo_key IS NOT NULL`).bind(id),
     env.DB.prepare(`UPDATE story_photos SET withdrawn_at = ? WHERE story_id = ? AND withdrawn_at IS NULL`).bind(
       reviewedAt,
       id
     ),
   ])
-
-  if (update.meta.changes === 0) {
-    return json({ ok: false, error: 'story not found or already reviewed' }, { status: 404 })
-  }
 
   return json({ ok: true, id, status: 'rejected' })
 }
