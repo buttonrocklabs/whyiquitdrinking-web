@@ -1,28 +1,25 @@
-import { isUseKey } from '../../../shared/consent'
 import { json, photosByStory, reviewGate, type Env, type PhotoRow, type StoryRow } from '../../_lib'
+import { parseUses } from '../../_uses'
 
 type ApprovedRow = Pick<StoryRow, 'id' | 'display_name'> & {
   approved_at: string
   uses: string | null
+  /** The first 141 characters of the story, so the list can cut at 140 and know whether it did. */
+  excerpt: string
+  has_single_photo: number
 }
 
-/**
- * The use keys the contributor ticked, in the stored order. A story from before the
- * consent table agreed to the site use only. Stored text that is not a JSON array of
- * known keys yields no uses, so it can never open a pin or board use by accident.
- */
-function parseUses(stored: string | null): string[] {
-  if (stored === null) return ['site']
-  try {
-    const parsed: unknown = JSON.parse(stored)
-    return Array.isArray(parsed) ? parsed.filter(isUseKey) : []
-  } catch {
-    return []
-  }
+const EXCERPT_CHARS = 140
+
+/** The first 140 characters, with an ellipsis when the story goes on. Counts characters, not UTF-16 halves. */
+function excerptOf(text: string): string {
+  const chars = Array.from(text)
+  return chars.length > EXCERPT_CHARS ? `${chars.slice(0, EXCERPT_CHARS).join('').trimEnd()}…` : text
 }
 
 // Moderator list of approved stories with their live photos and ticked uses. The pin
-// builder (WIQD-14) asks for pair=1; the counts view (WIQD-18) reads the full list.
+// builder (WIQD-14) asks for pair=1; the counts view (WIQD-17) and the Approved tab (WIQD-18)
+// read the full list.
 //
 // What never appears: a story whose status is anything but approved (so a withdrawn story
 // is out), a story whose consent row has withdrawn_at set, and any photo with withdrawn_at
@@ -41,7 +38,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const [{ results }, { results: photoRows }] = await Promise.all([
     env.DB.prepare(
-      `SELECT s.id, s.display_name, COALESCE(s.reviewed_at, s.submitted_at) AS approved_at, c.uses
+      `SELECT s.id, s.display_name, COALESCE(s.reviewed_at, s.submitted_at) AS approved_at, c.uses,
+              substr(s.story_text, 1, ${EXCERPT_CHARS + 1}) AS excerpt,
+              s.photo_key IS NOT NULL AS has_single_photo
        ${approvedStories}
        ORDER BY approved_at DESC`
     ).all<ApprovedRow>(),
@@ -61,6 +60,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       approvedAt: row.approved_at,
       uses: parseUses(row.uses),
       photos: photos.get(row.id) ?? [],
+      excerpt: excerptOf(row.excerpt),
+      // A story from before the pair keeps one photo in photo_key, which the pair list does not carry.
+      hasSinglePhoto: row.has_single_photo === 1,
     }))
     .filter(
       (story) =>

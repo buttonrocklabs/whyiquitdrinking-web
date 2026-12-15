@@ -9,6 +9,7 @@ import {
   type PhotoRow,
   type StoryRow,
 } from '../../_lib'
+import { removeStoryMedia } from '../../_removal'
 
 // The contributor's private manage link (WIQD-16). The token is the only
 // credential; story_consents holds its SHA-256 hash, never the token itself.
@@ -109,67 +110,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     return json({ ok: true, state: 'story_removed' }, { headers: PRIVATE })
   }
 
-  const { results: photoRows } = await env.DB.prepare(
-    `SELECT story_id, kind, r2_key, taken_on, withdrawn_at FROM story_photos WHERE story_id = ?`
-  )
-    .bind(row.id)
-    .all<PhotoWithdrawal>()
-
-  // Every photo object this story ever had, pair and legacy. A key already gone from R2 counts as deleted.
-  const keys = new Set(photoRows.map((photo) => photo.r2_key))
-  if (row.photo_key) keys.add(row.photo_key)
-
-  // R2 first, D1 second. If the delete throws, D1 is untouched and the same request can be retried;
-  // flipping the rows first would leave the photos public with nothing pointing at them.
-  // A delete that fails part way may already have removed some objects, so the message promises no more than a retry.
-  if (keys.size > 0) {
-    try {
-      await env.MEDIA.delete([...keys])
-    } catch (error) {
-      console.error('manage: photo delete failed', error)
-      return json(
-        { ok: false, error: 'delete_failed', message: 'Could not remove the photos. Please try again.' },
-        { status: 500, headers: PRIVATE }
-      )
-    }
-  }
-
-  // Every update is guarded by the state it expects to change, so two removals racing each other
-  // (two tabs, a double tap) change each row once and only the one that changed it reports a change.
+  // The removal itself (R2 first, D1 second, every update guarded) is shared with the moderator's Remove buttons.
   const now = new Date().toISOString()
-  const markPhotos = env.DB.prepare(
-    `UPDATE story_photos SET withdrawn_at = ? WHERE story_id = ? AND withdrawn_at IS NULL`
-  ).bind(now, row.id)
-
-  // By now the photo objects are already gone from R2, so a D1 failure here is retryable (the retry
-  // deletes nothing new and runs these again) but the page must not claim the removal finished.
-  let results: D1Result[]
-  try {
-    results =
-      action === 'photos'
-        ? await env.DB.batch([
-            markPhotos,
-            // The single photo of a story without a pair lives in this column.
-            env.DB.prepare(`UPDATE stories SET photo_key = NULL WHERE id = ? AND photo_key IS NOT NULL`).bind(row.id),
-          ])
-        : // The whole story: text and name blanked, email cleared. The token hash stays so the link can say "removed".
-          // story_text is NOT NULL, so it is blanked to an empty string.
-          await env.DB.batch([
-            markPhotos,
-            env.DB.prepare(
-              `UPDATE stories SET status = 'withdrawn', story_text = '', display_name = NULL, photo_key = NULL
-               WHERE id = ? AND status != 'withdrawn'`
-            ).bind(row.id),
-            env.DB.prepare(`UPDATE story_consents SET email = NULL, withdrawn_at = ? WHERE story_id = ? AND withdrawn_at IS NULL`).bind(
-              now,
-              row.id
-            ),
-          ])
-  } catch (error) {
-    // The Error only: neither the token nor its hash is in scope of the message.
-    console.error('manage: record update failed', error)
-    return json({ ok: false, error: 'record_failed' }, { status: 500, headers: PRIVATE })
+  const removal = await removeStoryMedia(env, row, action, now)
+  if (!removal.ok) {
+    return removal.error === 'delete_failed'
+      ? json(
+          { ok: false, error: 'delete_failed', message: 'Could not remove the photos. Please try again.' },
+          { status: 500, headers: PRIVATE }
+        )
+      : json({ ok: false, error: 'record_failed' }, { status: 500, headers: PRIVATE })
   }
+  const { results } = removal
 
   // Someone has to take down any pin made from this story, and only the request that actually changed
   // something says so. A repeat, or the loser of a race, changed nothing and sends nothing.

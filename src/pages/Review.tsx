@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import ApprovedView from '@/components/ApprovedView'
 import CountsView from '@/components/CountsView'
 import PinsView from '@/components/PinsView'
 import ReviewTabs from '@/components/ReviewTabs'
@@ -6,9 +7,10 @@ import { PairBlock, type Story } from '@/components/StoryCard'
 
 const STORAGE_KEY = 'wiqd_review_passphrase'
 
-type TabId = 'pending' | 'pins' | 'counts'
+type TabId = 'pending' | 'approved' | 'pins' | 'counts'
 const TABS = [
   { id: 'pending', label: 'Pending' },
+  { id: 'approved', label: 'Approved' },
   { id: 'pins', label: 'Pins' },
   { id: 'counts', label: 'Counts' },
 ] as const
@@ -190,7 +192,9 @@ export default function Review() {
     <div className="min-h-screen bg-surface px-6 py-12">
       <div className="mx-auto max-w-3xl">
         <ReviewTabs tabs={TABS} active={tab} onChange={setTab}>
-          {tab === 'pins' ? (
+          {tab === 'approved' ? (
+            <ApprovedView passphrase={passphrase} />
+          ) : tab === 'pins' ? (
             <PinsView passphrase={passphrase} />
           ) : tab === 'counts' ? (
             <CountsView passphrase={passphrase} />

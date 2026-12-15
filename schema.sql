@@ -82,3 +82,20 @@ CREATE TABLE IF NOT EXISTS pin_events (
 
 CREATE INDEX IF NOT EXISTS idx_pin_events_pin_created
   ON pin_events (pin_id, created_at);
+
+-- Moderator removals (WIQD-18). Append-only: one row each time a moderator takes an approved
+-- story's photos or the whole story down from /review, with the reason they gave. A repeat that
+-- changes nothing adds no row. A separate table, not columns on stories: D1 has no
+-- ADD COLUMN IF NOT EXISTS, and reusing reject_reason or reviewed_at would overwrite the approval
+-- time the pin builder sorts by. The contributor's own removals are recorded on story_consents
+-- (withdrawn_at) and story_photos (withdrawn_at), as before.
+CREATE TABLE IF NOT EXISTS story_removals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  story_id TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('photos', 'story')),
+  reason TEXT NOT NULL,
+  removed_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_story_removals_story
+  ON story_removals (story_id);
