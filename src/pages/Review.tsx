@@ -148,7 +148,10 @@ export default function Review() {
   async function handleAction(id: string, action: 'approve' | 'reject') {
     let rejectReason: string | undefined
     if (action === 'reject') {
-      rejectReason = window.prompt('Reason for rejecting (optional):') ?? undefined
+      const answer = window.prompt('Reason for rejecting (optional):')
+      // Cancel returns null: the moderator backed out, so nothing is sent. An empty answer still rejects.
+      if (answer === null) return
+      rejectReason = answer
     }
     try {
       await reviewStory(passphrase, id, action, rejectReason)
