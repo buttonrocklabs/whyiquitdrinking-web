@@ -1,14 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import ApprovedView from '@/components/ApprovedView'
 import CountsView from '@/components/CountsView'
 import PinsView from '@/components/PinsView'
 import ReviewTabs from '@/components/ReviewTabs'
+import WithdrawnView from '@/components/WithdrawnView'
 import { PairBlock, type Story } from '@/components/StoryCard'
 
 const STORAGE_KEY = 'wiqd_review_passphrase'
 
-type TabId = 'pending' | 'pins' | 'counts'
+type TabId = 'pending' | 'approved' | 'withdrawn' | 'pins' | 'counts'
 const TABS = [
   { id: 'pending', label: 'Pending' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'withdrawn', label: 'Withdrawn' },
   { id: 'pins', label: 'Pins' },
   { id: 'counts', label: 'Counts' },
 ] as const
@@ -38,6 +42,8 @@ async function reviewStory(
     headers: { Authorization: `Bearer ${passphrase}`, 'content-type': 'application/json' },
     body: JSON.stringify({ action, rejectReason }),
   })
+  // 404: another moderator reviewed it first, or it is gone.
+  if (res.status === 404) throw new Error('already reviewed')
   if (!res.ok) throw new Error('review action failed')
 }
 
@@ -148,13 +154,23 @@ export default function Review() {
   async function handleAction(id: string, action: 'approve' | 'reject') {
     let rejectReason: string | undefined
     if (action === 'reject') {
-      rejectReason = window.prompt('Reason for rejecting (optional):') ?? undefined
+      const answer = window.prompt('Reason for rejecting (optional):')
+      // Cancel returns null: the moderator backed out, so nothing is sent. An empty answer still rejects.
+      if (answer === null) return
+      rejectReason = answer
     }
     try {
+      setLoadError('')
       await reviewStory(passphrase, id, action, rejectReason)
       setStories((prev) => prev.filter((story) => story.id !== id))
-    } catch {
-      setLoadError('That action failed. Try again.')
+    } catch (error) {
+      if (error instanceof Error && error.message === 'already reviewed') {
+        // Nothing was deleted. Drop it from the list, since it is no longer pending.
+        setStories((prev) => prev.filter((story) => story.id !== id))
+        setLoadError('That story was already reviewed.')
+      } else {
+        setLoadError('That action failed. Try again.')
+      }
     }
   }
 
@@ -187,7 +203,11 @@ export default function Review() {
     <div className="min-h-screen bg-surface px-6 py-12">
       <div className="mx-auto max-w-3xl">
         <ReviewTabs tabs={TABS} active={tab} onChange={setTab}>
-          {tab === 'pins' ? (
+          {tab === 'approved' ? (
+            <ApprovedView passphrase={passphrase} />
+          ) : tab === 'withdrawn' ? (
+            <WithdrawnView passphrase={passphrase} />
+          ) : tab === 'pins' ? (
             <PinsView passphrase={passphrase} />
           ) : tab === 'counts' ? (
             <CountsView passphrase={passphrase} />
