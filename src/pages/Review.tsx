@@ -4,6 +4,7 @@ import CountsView from '@/components/CountsView'
 import PinsView from '@/components/PinsView'
 import ReviewTabs from '@/components/ReviewTabs'
 import WithdrawnView from '@/components/WithdrawnView'
+import AuthImg from '@/components/AuthImg'
 import { PairBlock, type Story } from '@/components/StoryCard'
 
 const STORAGE_KEY = 'wiqd_review_passphrase'
@@ -48,12 +49,13 @@ async function reviewStory(
 }
 
 interface PendingListProps {
+  passphrase: string
   stories: ReviewStory[]
   loadError: string
   onAction: (id: string, action: 'approve' | 'reject') => void
 }
 
-function PendingList({ stories, loadError, onAction }: PendingListProps) {
+function PendingList({ passphrase, stories, loadError, onAction }: PendingListProps) {
   return (
     <>
       <h1 className="font-serif text-h1 text-ink">Pending stories ({stories.length})</h1>
@@ -67,13 +69,14 @@ function PendingList({ stories, loadError, onAction }: PendingListProps) {
         {stories.map((story) => (
           <article key={story.id} className="rounded-lg border border-line bg-surface-raised p-6">
             {story.photoUrl && (
-              <img
+              <AuthImg
                 src={story.photoUrl}
+                passphrase={passphrase}
                 alt=""
                 className="mb-4 max-h-64 rounded-md object-cover"
               />
             )}
-            <PairBlock photos={story.photos} className="mb-4 max-w-md" />
+            <PairBlock photos={story.photos} passphrase={passphrase} className="mb-4 max-w-md" />
             <p className="whitespace-pre-line text-body text-ink">{story.storyText}</p>
             <p className="mt-3 text-caption text-ink-muted">
               {story.displayName || 'Anonymous'} · submitted{' '}
@@ -212,7 +215,7 @@ export default function Review() {
           ) : tab === 'counts' ? (
             <CountsView passphrase={passphrase} />
           ) : (
-            <PendingList stories={stories} loadError={loadError} onAction={handleAction} />
+            <PendingList passphrase={passphrase} stories={stories} loadError={loadError} onAction={handleAction} />
           )}
         </ReviewTabs>
       </div>

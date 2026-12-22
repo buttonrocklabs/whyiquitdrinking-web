@@ -31,8 +31,9 @@ export interface StoryRow {
   reject_reason: string | null
 }
 
-export function photoUrl(photoKey: string | null): string | null {
-  return photoKey ? `/media/${photoKey}` : null
+/** Public photo URL. `preview` gives the moderator-only path, which the Review tab fetches with its passphrase. */
+export function photoUrl(photoKey: string | null, preview = false): string | null {
+  return photoKey ? `/media/${preview ? 'preview/' : ''}${photoKey}` : null
 }
 
 export interface PhotoRow {
@@ -49,11 +50,11 @@ export interface PairPhoto {
 }
 
 /** Groups pair photo rows by story, before first. Stories without a pair have no entry. */
-export function photosByStory(rows: PhotoRow[]): Map<string, PairPhoto[]> {
+export function photosByStory(rows: PhotoRow[], preview = false): Map<string, PairPhoto[]> {
   const byStory = new Map<string, PairPhoto[]>()
   for (const row of rows) {
     const list = byStory.get(row.story_id) ?? []
-    list.push({ kind: row.kind, url: `/media/${row.r2_key}`, takenOn: row.taken_on })
+    list.push({ kind: row.kind, url: photoUrl(row.r2_key, preview)!, takenOn: row.taken_on })
     byStory.set(row.story_id, list)
   }
   for (const list of byStory.values()) {
