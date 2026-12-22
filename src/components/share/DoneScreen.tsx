@@ -1,3 +1,4 @@
+import HelpResources from '../HelpResources'
 import { useEffect, useRef, useState } from 'react'
 
 /** The thank-you and the private link card, as the single-page form showed them. */
@@ -45,6 +46,9 @@ export default function DoneScreen({ manageUrl }: { manageUrl: string }) {
           </button>
         </div>
       )}
+      <div className="mt-8 text-left">
+        <HelpResources variant="card" />
+      </div>
     </section>
   )
 }

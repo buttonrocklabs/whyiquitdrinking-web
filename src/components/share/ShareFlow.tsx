@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PHOTO_ERRORS } from '../../../shared/pair'
+import HelpResources from '../HelpResources'
 import './share.css'
 import DatesStep from './DatesStep'
 import DoneScreen from './DoneScreen'
@@ -208,6 +209,7 @@ export default function ShareFlow() {
           />
         </div>
       </div>
+      <HelpResources variant="card" />
     </div>
   )
 }

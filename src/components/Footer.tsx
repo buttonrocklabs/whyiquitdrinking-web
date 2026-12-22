@@ -1,3 +1,4 @@
+import HelpResources from '@/components/HelpResources'
 import { trackSmClick, withPin } from '@/lib/pin'
 
 const SM_URL =
@@ -7,6 +8,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-line bg-trust">
       <div className="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-8 text-caption text-on-trust">
+        <HelpResources variant="footer" />
         <p>© {new Date().getFullYear()} Why I Quit Drinking</p>
         <p>
           <a
