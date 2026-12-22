@@ -44,7 +44,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
          AND story_id IN (SELECT id FROM stories WHERE status = 'pending')`
     ).all<PhotoRow>(),
   ])
-  const photos = photosByStory(photoRows)
+  const photos = photosByStory(photoRows, true)
 
   return json({
     stories: results.map((row) => {
@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         id: row.id,
         displayName: row.display_name,
         storyText: row.story_text,
-        photoUrl: photoUrl(row.photo_key),
+        photoUrl: photoUrl(row.photo_key, true),
         photos: photos.get(row.id) ?? [],
         uses,
         agreedTo: agreedTo(row.consent_text, uses),

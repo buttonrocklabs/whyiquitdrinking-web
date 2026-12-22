@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import AuthImg from './AuthImg'
 
 export interface StoryPhoto {
   kind: 'before' | 'after'
@@ -37,7 +38,16 @@ function monthYear(takenOn: string, month: 'short' | 'long'): string {
  * The before-and-after pair: two 3:4 photos side by side, before on the left,
  * each captioned with its month. The card around it supplies the chrome.
  */
-export function PairBlock({ photos, className = '' }: { photos: StoryPhoto[] | undefined; className?: string }) {
+export function PairBlock({
+  photos,
+  className = '',
+  passphrase,
+}: {
+  photos: StoryPhoto[] | undefined
+  className?: string
+  /** Set on the moderator Review tab, where pending photos load from the passphrase-gated preview path. */
+  passphrase?: string
+}) {
   const pair = findPair(photos)
   if (!pair) return null
   return (
@@ -46,12 +56,21 @@ export function PairBlock({ photos, className = '' }: { photos: StoryPhoto[] | u
         const label = photo.kind === 'before' ? 'Before' : 'After'
         return (
           <figure key={photo.kind} className="m-0 min-w-0">
-            <img
-              src={photo.url}
-              alt={`${label} photo, taken ${monthYear(photo.takenOn, 'long')}`}
-              loading="lazy"
-              className="aspect-[3/4] w-full rounded-sm object-cover"
-            />
+            {passphrase ? (
+              <AuthImg
+                src={photo.url}
+                passphrase={passphrase}
+                alt={`${label} photo, taken ${monthYear(photo.takenOn, 'long')}`}
+                className="aspect-[3/4] w-full rounded-sm object-cover"
+              />
+            ) : (
+              <img
+                src={photo.url}
+                alt={`${label} photo, taken ${monthYear(photo.takenOn, 'long')}`}
+                loading="lazy"
+                className="aspect-[3/4] w-full rounded-sm object-cover"
+              />
+            )}
             <figcaption className="mt-1 text-caption text-ink-muted">
               {label}, {monthYear(photo.takenOn, 'short')}
             </figcaption>
