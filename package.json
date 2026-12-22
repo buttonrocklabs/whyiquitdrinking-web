@@ -8,7 +8,7 @@
     "dev:worker": "wrangler pages dev --proxy 5051",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test scripts/audit-gate.test.mjs",
+    "test": "node --test scripts/audit-gate.test.mjs scripts/share-meta.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
