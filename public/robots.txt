@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /review
+Disallow: /manage/
+
+Sitemap: https://whyiquitdrinking.com/sitemap.xml
