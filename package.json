@@ -8,7 +8,7 @@
     "dev:worker": "wrangler pages dev --proxy 5051",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test scripts/audit-gate.test.mjs scripts/share-meta.test.mjs",
+    "test": "node --test scripts/audit-gate.test.mjs scripts/share-meta.test.mjs scripts/pages-functions.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -23,6 +23,8 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261208.1",
     "oxlint": "^1.81.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
