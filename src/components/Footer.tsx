@@ -1,12 +1,15 @@
+import HelpResources from '@/components/HelpResources'
 import { trackSmClick, withPin } from '@/lib/pin'
 
 const SM_URL =
   'https://sobermotivation.net?utm_source=whyiquitdrinking&utm_medium=referral&utm_campaign=footer'
 
-export default function Footer() {
+/** showHelp is off only where the page already shows the help block itself (the share flow). */
+export default function Footer({ showHelp = true }: { showHelp?: boolean }) {
   return (
     <footer className="border-t border-line bg-trust">
       <div className="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-8 text-caption text-on-trust">
+        {showHelp && <HelpResources variant="footer" />}
         <p>© {new Date().getFullYear()} Why I Quit Drinking</p>
         <p>
           <a

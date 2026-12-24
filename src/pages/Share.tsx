@@ -9,7 +9,7 @@ export default function Share() {
       <main className="flex-1">
         <ShareFlow />
       </main>
-      <Footer />
+      <Footer showHelp={false} />
     </div>
   )
 }
