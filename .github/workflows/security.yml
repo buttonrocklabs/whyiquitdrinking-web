@@ -39,6 +39,20 @@ jobs:
       - name: Scan repository
         run: gitleaks detect --redact -v --no-banner --exit-code=1
 
+  # WIQD-23: the unit suites and the Miniflare integration tests. Node 24 because
+  # Miniflare needs 22 or newer and share-meta.test.mjs imports TypeScript.
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
   npm-audit:
     name: npm audit (high+)
     runs-on: ubuntu-latest
