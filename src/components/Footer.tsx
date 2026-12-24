@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { trackSmClick, withPin } from '@/lib/pin'
 
 const SM_URL =
@@ -8,6 +9,14 @@ export default function Footer() {
     <footer className="border-t border-line bg-trust">
       <div className="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-8 text-caption text-on-trust">
         <p>© {new Date().getFullYear()} Why I Quit Drinking</p>
+        <p className="flex gap-4">
+          <Link to="/privacy" className="underline hover:no-underline">
+            Privacy
+          </Link>
+          <Link to="/terms" className="underline hover:no-underline">
+            Terms
+          </Link>
+        </p>
         <p>
           <a
             href="https://buttonrocklabs.com"
