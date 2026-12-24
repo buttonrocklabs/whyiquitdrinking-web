@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Footer from '@/components/Footer'
 import NavBar from '@/components/NavBar'
+import ShareCallout from '@/components/ShareCallout'
 import StoryCard, { type Story as StoryData } from '@/components/StoryCard'
 import NotFound from '@/pages/NotFound'
 
@@ -56,9 +57,12 @@ export default function Story() {
             </p>
           )}
           {current?.kind === 'ready' && (
-            <div className="mt-10 flex justify-center">
-              <StoryCard story={current.story} linked={false} />
-            </div>
+            <>
+              <div className="mt-10 flex justify-center">
+                <StoryCard story={current.story} linked={false} />
+              </div>
+              <ShareCallout />
+            </>
           )}
         </section>
       </main>
