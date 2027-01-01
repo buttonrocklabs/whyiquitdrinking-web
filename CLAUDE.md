@@ -24,6 +24,7 @@ emergency.
 2. Commit on the branch — explicit paths, never `git add -A`.
 3. Push the branch — Cloudflare Pages auto-generates a preview deploy once Pages is connected.
 4. `gh pr create --base main` — include the preview URL.
+   **Put `Closes WIQD-NNN` in the PR body** for every card the PR ships (a key in the PR title also counts). On merge, `forge-deploy-sync.yml` marks those cards Deployed; a card left at Done blocks the session wrap unless its notes say `not-deployed: <why>`.
 5. Greg reviews and merges. Cloudflare Pages rebuilds `main` and deploys to production.
 
 ## Project Identity
