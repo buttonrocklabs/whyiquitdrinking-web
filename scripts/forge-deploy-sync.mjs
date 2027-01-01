@@ -18,13 +18,18 @@ const prNumber = (message) =>
 
 // A squash merge keeps the branch's commit messages, not the PR description, so a "Closes KEY"
 // written in the PR body is only on the PR itself. Append it before the keys are read.
+// Only lines that START with the keyword are taken, so a passing "the follow-up closes KEY"
+// in a description marks nothing.
+const keywordLines = (body) =>
+  String(body).split(/\r?\n/).filter((l) => /^\s*(?:[-*]\s+)?(?:closes|deploys)\b/i.test(l)).join("\n");
+
 export function withPrBodies(commits, readBody, log = console.log) {
   let ok = true;
   const read = commits.map((c) => {
     const pr = prNumber(c.message);
     if (!pr) return c;
     try {
-      return { ...c, message: `${c.message}\n\n${readBody(pr)}` };
+      return { ...c, message: `${c.message}\n\n${keywordLines(readBody(pr))}` };
     } catch (e) {
       ok = false;
       log(`::error title=Forge deploy sync FAILED::PR #${pr} body not read (${String(e?.message ?? e).split("\n")[0]})`);

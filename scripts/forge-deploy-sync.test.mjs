@@ -65,3 +65,9 @@ test("an unreadable PR body fails the run but keeps the commit", () => {
   assert.equal(ok, false);
   assert.deepEqual(plan(commits)[0].items.map((i) => i.key), ["WIQD-5"]);
 });
+
+test("only a PR body line that starts with the keyword counts", () => {
+  const body = "The follow-up closes WIQD-6.\nThis never deploys WIQD-7.\n- Closes WIQD-8";
+  const { commits } = withPrBodies([commit("Tidy (#9)")], () => body);
+  assert.deepEqual(plan(commits)[0].items.map((i) => i.key), ["WIQD-8"]);
+});
