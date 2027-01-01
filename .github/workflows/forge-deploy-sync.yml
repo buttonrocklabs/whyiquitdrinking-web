@@ -1,0 +1,38 @@
+name: Forge deploy sync
+
+# LAB-855 — merge to main IS the deploy here.
+# On each push to main, mark the Forge items the pushed commits ship as Deployed.
+#
+# scripts/forge-deploy-sync.mjs (node-tested, ported from BRL_web)
+# does the API calls. Only keys in the PR title, or listed after
+# "Closes" / "Deploys" (e.g. "Closes WIQD-1, WIQD-2"), count. A key named elsewhere
+# in the body is logged as skipped. A dotted key (WIQD-1.2) is a child line on an
+# epic and never flips the epic.
+#
+# Requires a repo secret BRL_API_TOKEN (a BRL personal access token with Forge
+# write access). If it's unset the job skips with a visible warning annotation
+# (the one deliberate non-failing path). Any failed sync call fails the job; the
+# deploy itself already happened, so a red run here means "Forge was not
+# updated", never "the deploy broke". Set the secret with:
+#   gh secret set BRL_API_TOKEN --repo buttonrocklabs/whyiquitdrinking-web
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  forge-deploy-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mark shipped Forge items Deployed
+        env:
+          BRL_API_TOKEN: ${{ secrets.BRL_API_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: node scripts/forge-deploy-sync.mjs
