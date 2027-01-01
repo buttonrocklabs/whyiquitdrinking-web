@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # the PR body, where "Closes KEY" is written
 
 jobs:
   forge-deploy-sync:
@@ -33,6 +34,7 @@ jobs:
       - name: Mark shipped Forge items Deployed
         env:
           BRL_API_TOKEN: ${{ secrets.BRL_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: node scripts/forge-deploy-sync.mjs
