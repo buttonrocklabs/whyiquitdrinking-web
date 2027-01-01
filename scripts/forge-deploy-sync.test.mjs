@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { deployKeys } from "./forge-deploy-keys.mjs";
-import { plan, sync } from "./forge-deploy-sync.mjs";
+import { plan, sync, withPrBodies } from "./forge-deploy-sync.mjs";
 
 const commit = (message, sha = "abcdef1234567890") => ({ sha, date: "2026-12-24T12:00:00-07:00", message });
 
@@ -52,4 +52,22 @@ test("CLI: a missing token exits 0 with a warning annotation", () => {
   const run = spawnSync(process.execPath, [fileURLToPath(new URL("./forge-deploy-sync.mjs", import.meta.url))], { env, encoding: "utf8" });
   assert.equal(run.status, 0);
   assert.match(run.stdout, /^::warning title=Forge deploy sync SKIPPED::/);
+});
+
+test("a Closes line in the PR body counts, though the squash commit does not carry it", () => {
+  const { commits, ok } = withPrBodies([commit("Tidy the page (#7)")], (pr) => (pr === "7" ? "Closes WIQD-4" : ""));
+  assert.equal(ok, true);
+  assert.deepEqual(plan(commits)[0].items.map((i) => i.key), ["WIQD-4"]);
+});
+
+test("an unreadable PR body fails the run but keeps the commit", () => {
+  const { commits, ok } = withPrBodies([commit("WIQD-5: x (#8)")], () => { throw new Error("HTTP 403"); }, () => {});
+  assert.equal(ok, false);
+  assert.deepEqual(plan(commits)[0].items.map((i) => i.key), ["WIQD-5"]);
+});
+
+test("only a PR body line that starts with the keyword counts", () => {
+  const body = "The follow-up closes WIQD-6.\nThis never deploys WIQD-7.\n- Closes WIQD-8";
+  const { commits } = withPrBodies([commit("Tidy (#9)")], () => body);
+  assert.deepEqual(plan(commits)[0].items.map((i) => i.key), ["WIQD-8"]);
 });

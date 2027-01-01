@@ -13,13 +13,41 @@ import { deployKeys, skippedKeys } from "./forge-deploy-keys.mjs";
 // inSession: also flip a card still In Session (merge is the deploy).
 export const PROJECTS = [{ prefix: "WIQD", id: "why-i-quit-drinking", inSession: true }];
 
+const prNumber = (message) =>
+  (/\(#(\d+)\)\s*$/.exec(message.split("\n", 1)[0]) ?? /^Merge pull request #(\d+)/.exec(message))?.[1];
+
+// A squash merge keeps the branch's commit messages, not the PR description, so a "Closes KEY"
+// written in the PR body is only on the PR itself. Append it before the keys are read.
+// Only lines that START with the keyword are taken, so a passing "the follow-up closes KEY"
+// in a description marks nothing.
+const keywordLines = (body) =>
+  String(body).split(/\r?\n/).filter((l) => /^\s*(?:[-*]\s+)?(?:closes|deploys)\b/i.test(l)).join("\n");
+
+export function withPrBodies(commits, readBody, log = console.log) {
+  let ok = true;
+  const read = commits.map((c) => {
+    const pr = prNumber(c.message);
+    if (!pr) return c;
+    try {
+      return { ...c, message: `${c.message}\n\n${keywordLines(readBody(pr))}` };
+    } catch (e) {
+      ok = false;
+      log(`::error title=Forge deploy sync FAILED::PR #${pr} body not read (${String(e?.message ?? e).split("\n")[0]})`);
+      return c;
+    }
+  });
+  return { commits: read, ok };
+}
+
+const readPrBody = (pr) => execFileSync("gh", ["pr", "view", pr, "--json", "body", "--jq", ".body"], { encoding: "utf8" });
+
 /** commits: [{ sha, date, message }], oldest first. Returns one batch per project that has keys. */
 export function plan(commits) {
   return PROJECTS.map((project) => {
     const items = new Map();
     for (const c of commits) {
-      const pr = /\(#(\d+)\)\s*$/.exec(c.message.split("\n", 1)[0]) ?? /^Merge pull request #(\d+)/.exec(c.message);
-      const evidence = `commit ${c.sha.slice(0, 12)}${pr ? `, PR #${pr[1]}` : ""}`;
+      const pr = prNumber(c.message);
+      const evidence = `commit ${c.sha.slice(0, 12)}${pr ? `, PR #${pr}` : ""}`;
       for (const key of deployKeys(c.message, project.prefix)) items.set(key, { key, published_at: c.date, evidence });
     }
     return { project, items: [...items.values()] };
@@ -93,7 +121,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log("::warning title=Forge deploy sync SKIPPED::BRL_API_TOKEN is not set, so no Forge item was marked Deployed. Set the repo secret to re-enable.");
     process.exit(0);
   }
-  const commits = readCommits(BEFORE, AFTER);
+  const { commits, ok: bodiesRead } = withPrBodies(readCommits(BEFORE, AFTER), readPrBody);
   for (const c of commits) {
     for (const p of PROJECTS) {
       for (const k of skippedKeys(c.message, p.prefix)) console.log(`skipped ${k}: mentioned in body only`);
@@ -101,5 +129,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const batches = plan(commits);
   if (!batches.length) console.log("No card keys in a PR title or after Closes/Deploys. Nothing to mark.");
-  if (!(await sync(batches, { base: LAB_URL, token }))) process.exit(1);
+  if (!(await sync(batches, { base: LAB_URL, token })) || !bodiesRead) process.exit(1);
 }
